@@ -1,29 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Serif_Display, Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
 import Script from "next/script";
+// 글꼴: Noto Sans KR · Noto Serif KR · DM Serif Display를 이 사이트에서 직접 제공 (public/fonts/).
+// 빌드할 때 Google Fonts에 접속하지 않아 배포가 글꼴 서버 상태에 좌우되지 않고, 오프라인 캐시에도 담김.
+// 글꼴 이름은 globals.css의 --font-sans · --font-serif · --font-display와 같음. 바꾸려면 scripts/fetch-fonts.mjs
+import "./fonts.css";
 import "./globals.css";
-
-const sans = Noto_Sans_KR({
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const serif = Noto_Serif_KR({
-  subsets: ["latin"],
-  weight: ["400", "600", "900"],
-  variable: "--font-serif",
-  display: "swap",
-});
-
-const display = DM_Serif_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap",
-});
 
 // 공유 미리보기(og:image)는 절대 주소가 필요합니다. 배포 도메인을 NEXT_PUBLIC_SITE_URL 환경변수로 지정하세요.
 // 예) NEXT_PUBLIC_SITE_URL=https://orsay.artfrnd.com npm run build
@@ -49,7 +30,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko" className={`${sans.variable} ${serif.variable} ${display.variable}`}>
+    <html lang="ko">
       <body>
         {children}
         {/* 오프라인 캐시(public/sw.js) — 개발 중(localhost)에는 꺼 둠. 시험하려면 주소에 ?sw=1 */}
