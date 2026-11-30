@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { holdPlayback, releasePlayback } from "./audioSession";
 
 export type Seg = { key: string; text: string };
 
@@ -29,41 +28,9 @@ export function sentences(t: string) {
   return (t.match(/[^.?!]+(?:[.?!]+["'”’)]*|$)/g) ?? []).map((x) => x.trim()).filter(Boolean);
 }
 
-/** 음성 품질 등급 — iOS·macOS는 voiceURI에 compact(기본) / enhanced(고품질) / premium(최고 품질)이 들어 있음.
- *  예) com.apple.voice.enhanced.ko-KR.Yuna, 이름은 "Yuna (향상됨)"·"Yuna (Enhanced)"·"유나(고품질)" 등 기기 언어마다 다름 */
-function tier(v: SpeechSynthesisVoice) {
-  const s = `${v.voiceURI} ${v.name}`.toLowerCase();
-  if (/premium|프리미엄|최고/.test(s)) return 3;
-  if (/enhanced|향상|고품질|natural/.test(s)) return 2;
-  return 0;
-}
-
-function score(v: SpeechSynthesisVoice) {
-  const s = `${v.voiceURI} ${v.name}`.toLowerCase();
-  let n = tier(v) * 10;
-  if (/yuna|유나/.test(s)) n += 5; // 아이폰·맥 기본 한국어 여성 음성
-  else if (/google/.test(s)) n += 3; // 안드로이드·크롬
-  else if (/sora|siri/.test(s)) n += 2;
-  if (v.localService) n += 1; // 오프라인에서도 동작
-  return n;
-}
-
-function koreanVoices() {
-  return window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith("ko"));
-}
-
-/** 유나 최고 품질 → 유나 고품질 → 다른 고품질 → 유나 기본 → … 순으로 고름 */
-function pickKoreanVoice(): SpeechSynthesisVoice | undefined {
-  return koreanVoices().sort((a, b) => score(b) - score(a))[0];
-}
-
-export type VoiceInfo = { name: string; hq: boolean; apple: boolean } | null;
-
-function voiceInfo(): VoiceInfo {
-  const v = pickKoreanVoice();
-  const apple = /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent);
-  if (!v) return { name: "", hq: false, apple };
-  return { name: v.name.replace(/\s*\(.*\)\s*$/, ""), hq: tier(v) > 0, apple };
+function pickKoreanVoice() {
+  const ko = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("ko"));
+  return ko.find((v) => /yuna|sora|siri|premium|enhanced|natural|google/i.test(v.name)) ?? ko[0];
 }
 
 /** 음성 도슨트: 문장 단위로 이어 읽기. 속도를 바꾸면 지금 문장부터 새 속도로 이어 읽음 */
@@ -73,7 +40,6 @@ export function useSpeech(onDone?: () => void) {
   const [active, setActive] = useState<string | null>(null);
   const [pos, setPos] = useState(0);
   const [total, setTotal] = useState(0);
-  const [voice, setVoice] = useState<VoiceInfo>(null); // 지금 고른 음성 (설정에 표시)
   const run = useRef(0); // 재생 세션 번호 — 정지·새 재생 시 이전 대기열 무효화
   const idx = useRef(0);
   const segsRef = useRef<Seg[]>([]);
@@ -84,12 +50,11 @@ export function useSpeech(onDone?: () => void) {
     if (!("speechSynthesis" in window)) return setSupported(false);
     setSupported(true);
     const synth = window.speechSynthesis;
-    const load = () => setVoice(voiceInfo());
+    const load = () => synth.getVoices();
     load();
     synth.addEventListener?.("voiceschanged", load);
     return () => {
       run.current++;
-      releasePlayback();
       synth.removeEventListener?.("voiceschanged", load);
       try {
         synth.cancel();
@@ -100,7 +65,6 @@ export function useSpeech(onDone?: () => void) {
   const stop = useCallback(() => {
     run.current++;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    releasePlayback(1500); // 작품을 넘기며 곧바로 다시 재생할 수 있어 잠깐 유지
     setSpeaking(false);
     setActive(null);
   }, []);
@@ -109,17 +73,14 @@ export function useSpeech(onDone?: () => void) {
     if (!("speechSynthesis" in window) || segs.length === 0) return;
     const synth = window.speechSynthesis;
     const id = ++run.current;
-    holdPlayback(); // 무음 스위치를 켜도 들리도록
     synth.cancel();
     segsRef.current = segs;
     const voice = pickKoreanVoice();
-    setVoice(voiceInfo());
     setSpeaking(true);
     setTotal(segs.length);
     const say = (i: number) => {
       if (id !== run.current) return;
       if (i >= segs.length) {
-        releasePlayback(3000); // 이어 듣기로 다음 작품이 곧 재생되면 유지
         setSpeaking(false);
         setActive(null);
         doneRef.current?.();
@@ -145,5 +106,5 @@ export function useSpeech(onDone?: () => void) {
   /** 읽던 문장부터 새 속도로 다시 */
   const resume = useCallback((rate: number) => play(segsRef.current, rate, idx.current), [play]);
 
-  return { supported, speaking, active, pos, total, voice, play, stop, resume };
+  return { supported, speaking, active, pos, total, play, stop, resume };
 }
