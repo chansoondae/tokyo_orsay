@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 
 const sans = Noto_Sans_KR({
@@ -49,7 +50,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ko" className={`${sans.variable} ${serif.variable} ${display.variable}`}>
-      <body>{children}</body>
+      <body>
+        {children}
+        {/* 오프라인 캐시(public/sw.js) — 개발 중(localhost)에는 꺼 둠. 시험하려면 주소에 ?sw=1 */}
+        <Script id="sw" strategy="afterInteractive">
+          {`if('serviceWorker' in navigator&&(!/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)||/[?&]sw=1/.test(location.search))){var r=function(){navigator.serviceWorker.register('/sw.js').catch(function(){});};if(document.readyState==='complete')r();else window.addEventListener('load',r);}`}
+        </Script>
+      </body>
     </html>
   );
 }

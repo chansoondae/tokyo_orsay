@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { chapters, exhibition, works as baseWorks, type Work } from "./data";
 import FloorMapSheet from "./FloorMap";
+import OpenInBrowser, { detectBrowser, type BrowserEnv } from "./OpenInBrowser";
 import WorkSheet from "./WorkSheet";
 
 type Filter = "all" | "highlight";
@@ -17,13 +18,38 @@ function normalize(s: string) {
     .replace(/[\s·・=＝\-–’'()（）]/g, "");
 }
 
-export default function Catalogue({ images }: { images: Record<number, string> }) {
+export default function Catalogue({ images, imageBytes }: { images: Record<number, string>; imageBytes: number }) {
+  const imageUrls = useMemo(() => Object.values(images), [images]);
   const works = useMemo(() => baseWorks.map((w) => ({ ...w, image: images[w.no] })), [images]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [openNo, setOpenNo] = useState<number | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [currentCh, setCurrentCh] = useState<string | null>(null);
+
+  /** 음성 도슨트가 안 되는 브라우저: 처음 열 때 한 번(탭을 닫기 전까지) 기본 브라우저로 열지 묻는 가운데 창.
+   *  ?inapp=1 이면 데스크톱에서도 미리 보기 */
+  const [browserEnv, setBrowserEnv] = useState<BrowserEnv | null>(null);
+  const [browserAsk, setBrowserAsk] = useState(false);
+  useEffect(() => {
+    const force = new URLSearchParams(location.search).has("inapp");
+    const env = detectBrowser() ?? (force ? { os: "ios" as const, app: "카카오톡", canSpeak: true, canOffline: false } : null);
+    if (!env) return;
+    setBrowserEnv(env);
+    let asked = false;
+    try {
+      asked = !!sessionStorage.getItem("orsay-browser-ask");
+    } catch {}
+    if (asked && !force) return;
+    const id = setTimeout(() => setBrowserAsk(true), 300);
+    return () => clearTimeout(id);
+  }, []);
+  const closeBrowserAsk = useCallback(() => {
+    setBrowserAsk(false);
+    try {
+      sessionStorage.setItem("orsay-browser-ask", "1");
+    } catch {}
+  }, []);
 
   // 안내도를 여는 순간, 목록에서 지금 보고 있는 장을 계산해 강조
   const openMap = () => {
@@ -344,8 +370,14 @@ export default function Catalogue({ images }: { images: Record<number, string> }
           onClose={() => setOpenNo(null)}
           onPrev={openIndex > 0 ? () => setOpenNo(visible[openIndex - 1].no) : undefined}
           onNext={openIndex >= 0 && openIndex < visible.length - 1 ? () => setOpenNo(visible[openIndex + 1].no) : undefined}
+          prevNo={openIndex > 0 ? visible[openIndex - 1].no : undefined}
+          nextNo={openIndex >= 0 && openIndex < visible.length - 1 ? visible[openIndex + 1].no : undefined}
+          onNoSpeech={() => setBrowserAsk(true)}
+          offline={{ urls: imageUrls, bytes: imageBytes, env: browserEnv, onBrowser: () => setBrowserAsk(true) }}
         />
       )}
+
+      {browserAsk && browserEnv && <OpenInBrowser env={browserEnv} onClose={closeBrowserAsk} />}
     </>
   );
 }

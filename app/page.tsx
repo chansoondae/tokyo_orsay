@@ -17,6 +17,19 @@ function loadImages(): Record<number, string> {
   return map;
 }
 
+/** 전체 작품 이미지 용량 (설정 > 미리 저장에 표시) */
+function totalBytes(images: Record<number, string>) {
+  const dir = path.join(process.cwd(), "public", "works");
+  return Object.values(images).reduce((sum, src) => {
+    try {
+      return sum + fs.statSync(path.join(dir, decodeURIComponent(src.replace("/works/", "")))).size;
+    } catch {
+      return sum;
+    }
+  }, 0);
+}
+
 export default function Page() {
-  return <Catalogue images={loadImages()} />;
+  const images = loadImages();
+  return <Catalogue images={images} imageBytes={totalBytes(images)} />;
 }
