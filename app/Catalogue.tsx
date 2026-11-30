@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { chapters, exhibition, works as baseWorks, type Work } from "./data";
 import FloorMapSheet from "./FloorMap";
 import OpenInBrowser, { detectBrowser, type BrowserEnv } from "./OpenInBrowser";
+import Tour from "./Tour";
 import WorkSheet from "./WorkSheet";
 
 type Filter = "all" | "highlight";
@@ -44,6 +45,27 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
     const id = setTimeout(() => setBrowserAsk(true), 300);
     return () => clearTimeout(id);
   }, []);
+  /* 첫 방문 사용법 안내 (3단계): 다른 창이 모두 닫힌 목록 화면에서 한 번. ?tour=1 이면 다시 보기 */
+  const [tour, setTour] = useState(false);
+  useEffect(() => {
+    if (tour || browserAsk || openNo != null || mapOpen) return;
+    const force = new URLSearchParams(location.search).has("tour");
+    try {
+      if (!force && localStorage.getItem("orsay-tour")) return;
+    } catch {
+      return;
+    }
+    const id = setTimeout(() => setTour(true), 900);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [browserAsk, openNo, mapOpen]);
+  const endTour = useCallback(() => {
+    setTour(false);
+    try {
+      localStorage.setItem("orsay-tour", "1");
+    } catch {}
+  }, []);
+
   const closeBrowserAsk = useCallback(() => {
     setBrowserAsk(false);
     try {
@@ -150,7 +172,7 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
       </header>
 
       {/* ───────── STICKY TOOLBAR ───────── */}
-      <nav className="toolbar" aria-label="작품 목록 도구">
+      <nav className="toolbar" aria-label="작품 목록 도구" data-tour="toolbar">
         <div className="toolbar-row">
           <label className="search">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
@@ -226,7 +248,7 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
 
               <ol className="rows">
                 {list.map((w) => (
-                  <WorkRow key={w.no} w={w} onOpen={() => setOpenNo(w.no)} />
+                  <WorkRow key={w.no} w={w} first={w.no === visible[0]?.no} onOpen={() => setOpenNo(w.no)} />
                 ))}
               </ol>
             </section>
@@ -335,7 +357,7 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
       </footer>
 
       {!openWork && !mapOpen && (
-        <button className="map-fab" onClick={openMap} aria-label="층별 안내도 열기">
+        <button className="map-fab" onClick={openMap} aria-label="층별 안내도 열기" data-tour="map">
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
             <path
               d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z M9 4v13.5 M15 6.5V20"
@@ -377,15 +399,17 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
         />
       )}
 
+      {tour && <Tour start={Number(new URLSearchParams(location.search).get("tour") || 1) - 1} onDone={endTour} />}
+
       {browserAsk && browserEnv && <OpenInBrowser env={browserEnv} onClose={closeBrowserAsk} />}
     </>
   );
 }
 
-function WorkRow({ w, onOpen }: { w: Work; onOpen: () => void }) {
+function WorkRow({ w, first, onOpen }: { w: Work; first?: boolean; onOpen: () => void }) {
   return (
     <li className={`row ${w.highlight ? "is-hl" : ""}`}>
-      <button className="row-main" onClick={onOpen}>
+      <button className="row-main" onClick={onOpen} data-tour={first ? "row" : undefined}>
         <span className="row-no">{pad(w.no)}</span>
         <span className={`row-thumb ${w.image ? "" : "none"}`} aria-hidden>
           {w.image ? <img src={w.image} alt="" loading="lazy" /> : <span>{w.object ? "◆" : "▢"}</span>}

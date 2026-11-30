@@ -307,7 +307,9 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gutter); }
 .sheet {
   position: relative; width: 100%; max-width: 620px; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
   background: var(--cream); border-radius: 16px 16px 0 0;
-  padding: 8px var(--sheet-pad) calc(20px + env(safe-area-inset-bottom));
+  /* 위 여백은 머리(.sheet-top)가 가짐 — 시트에 위 여백이 있으면 붙는 머리 위로 글이 비칠 수 있음 */
+  padding: 0 var(--sheet-pad) calc(20px + env(safe-area-inset-bottom));
+  scroll-padding-top: 64px; /* 키보드 초점·이동이 머리 밑에 가려지지 않게 */
   animation: up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
   outline: none;
 }
@@ -317,10 +319,46 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gutter); }
 }
 @keyframes up { from { transform: translateY(40px); opacity: 0; } }
 @keyframes fade { from { opacity: 0; } }
-.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 2px auto 8px; }
-.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.sheet-crumb { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); min-width: 0; }
-.sheet-close { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--cream-2); font-size: 14px; }
+.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 2px auto 6px; }
+/* 위 머리: 시트 안에서 맨 위에 붙음. 좌우 여백까지 덮어 글이 비치지 않게 */
+.sheet-top {
+  position: sticky; top: 0; z-index: 6;
+  margin: 0 calc(-1 * var(--sheet-pad)); padding: 8px var(--sheet-pad);
+  background: var(--cream);
+  transition: box-shadow .2s;
+}
+.sheet-top::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line);
+  opacity: 0; transition: opacity .2s;
+}
+.sheet-top:not([data-state="top"]) { box-shadow: 0 8px 16px -14px rgba(29, 24, 19, 0.5); }
+.sheet-top:not([data-state="top"])::after { opacity: 1; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+/* 장 이름 ↔ 작은 제목: 같은 자리에서 겹쳐 바뀜 */
+.sheet-head-text { position: relative; flex: 1; min-width: 0; height: 40px; overflow: hidden; }
+.sheet-crumb, .sheet-mini {
+  position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; min-width: 0;
+  transition: opacity .22s, transform .28s cubic-bezier(.2,.8,.2,1);
+}
+.sheet-crumb { font-size: 12px; color: var(--ink-2); }
+.sheet-crumb > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-mini { opacity: 0; transform: translateY(70%); pointer-events: none; }
+.sheet-mini em { flex: none; font-family: var(--font-display); font-size: 22px; line-height: 1; color: var(--pink-deep); }
+.sheet-mini b { flex: 0 1 auto; min-width: 0; font-family: var(--font-serif); font-weight: 900; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-mini small { flex: 0 10 auto; min-width: 0; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-mini small::before { content: "· "; }
+.sheet-mini-live { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--pink-deep); animation: blink 1.2s ease-in-out infinite; }
+.sheet-top[data-state="titled"] .sheet-crumb { opacity: 0; transform: translateY(-70%); pointer-events: none; }
+.sheet-top[data-state="titled"] .sheet-mini { opacity: 1; transform: none; pointer-events: auto; }
+.sheet-close { flex: none; position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--cream-2); color: var(--ink); }
+.sheet-close::before { content: ""; position: absolute; inset: -4px; } /* 누르는 영역 44px */
+.sheet-close svg { display: block; }
+/* 데스크톱: 가운데 뜨는 창이라 끌어내리는 손잡이는 감추고 머리 위 여백을 조금 넓힘 */
+@media (min-width: 760px) {
+  .sheet-grip { display: none; }
+  .sheet-top { padding-top: 14px; padding-bottom: 10px; }
+}
+.sheet-close:active { transform: scale(.92); }
 
 .art { margin: 12px 0 0; }
 .art-frame {
@@ -641,6 +679,35 @@ main { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gutter); }
 .off-alt p svg { flex: none; margin-top: 1px; color: var(--ink-3); }
 .off-alt-btn { height: 44px; border-radius: 999px; background: var(--white); box-shadow: inset 0 0 0 1.5px var(--ink); font-size: 15px; font-weight: 700; }
 .off-alt-btn:active { transform: scale(.98); }
+
+/* ───────── 첫 방문 사용법 안내 (app/Tour.tsx) ───────── */
+.tour { position: fixed; inset: 0; z-index: 70; cursor: pointer; }
+.tour-dim { position: absolute; inset: 0; background: rgba(29, 24, 19, 0.62); }
+.tour-hole {
+  position: absolute; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(29, 24, 19, 0.62), 0 0 0 2.5px var(--pink) inset;
+}
+.tour-hole.anim { transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease, border-radius .3s ease; }
+.tour-bubble {
+  position: absolute; cursor: default;
+  background: var(--cream); color: var(--ink); border-radius: 16px;
+  padding: 16px 16px 12px; box-shadow: 0 14px 40px rgba(0,0,0,.3);
+  animation: tourIn .25s ease;
+}
+@keyframes tourIn { from { transform: translateY(6px); } }
+.tour-arrow { position: absolute; width: 14px; height: 14px; background: var(--cream); transform: translateX(-50%) rotate(45deg); }
+.tour-bubble.below .tour-arrow { top: -6px; }
+.tour-bubble.above .tour-arrow { bottom: -6px; }
+.tour-step { font-family: var(--font-display); font-style: italic; font-size: 14px; color: var(--pink-deep); }
+.tour-bubble h2 { margin: 2px 0 4px; font-family: var(--font-serif); font-size: 19px; font-weight: 900; letter-spacing: -.02em; }
+.tour-bubble p { margin: 0; font-size: 14px; line-height: 1.65; color: var(--ink-2); }
+.tour-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.tour-skip { padding: 8px 2px; font-size: 13px; color: var(--ink-3); }
+.tour-dots { display: flex; gap: 5px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); transition: width .2s; }
+.tour-dots i[data-on="true"] { width: 16px; border-radius: 3px; background: var(--pink-deep); }
+.tour-next { height: 38px; padding: 0 18px; border-radius: 999px; background: var(--ink); color: var(--cream); font-weight: 700; font-size: 14px; }
+.tour-next:active { transform: scale(.97); }
 
 /* ───────── 기본 브라우저로 열기 (음성이 안 되는 브라우저에서 처음 열 때, app/OpenInBrowser.tsx) ───────── */
 .ob-wrap { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 24px 20px calc(24px + env(safe-area-inset-bottom)); }

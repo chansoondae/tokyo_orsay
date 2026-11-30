@@ -92,6 +92,7 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
     panelRef.current?.scrollTo({ top: 0 });
     panelRef.current?.focus({ preventScroll: true });
     setCompact(false);
+    setHead("top");
     if (pendingPlay.current) {
       pendingPlay.current = false;
       const id = setTimeout(() => speech.play(segmentsOf(w), rate), 400);
@@ -110,10 +111,17 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
   /* 아래 도크 줄이기: 아래로 읽어 내려가면 줄고, 위로 올리거나 맨 위·맨 아래에 닿으면 펼침 */
   const [compact, setCompact] = useState(false);
   const lastY = useRef(0);
+  /* 위 머리: 맨 위면 장 이름, 조금 내리면 아래 괘선, 큰 제목이 머리 밑으로 사라지면 작은 제목으로 바뀜 */
+  const [head, setHead] = useState<"top" | "scrolled" | "titled">("top");
+  const headRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const onPanelScroll = useCallback(() => {
     const el = panelRef.current;
     if (!el) return;
     const y = el.scrollTop;
+    const t = titleRef.current;
+    const hh = headRef.current?.offsetHeight ?? 56;
+    setHead(t && y + hh > t.offsetTop + t.offsetHeight ? "titled" : y > 4 ? "scrolled" : "top");
     const atBottom = el.clientHeight + y >= el.scrollHeight - 60;
     if (y < 60 || atBottom) setCompact(false);
     else if (y > lastY.current + 8) setCompact(true);
@@ -161,15 +169,30 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
           if (dx < -70) onNext?.();
         }}
       >
-        <div className="sheet-grip" aria-hidden />
-        <div className="sheet-head">
-          <span className="sheet-crumb">
-            <b className={`floor f-${ch.floor}`}>{ch.floor}</b>
-            {ch.labelKo} · {ch.ko}
-          </span>
-          <button className="sheet-close" onClick={onClose} aria-label="닫기">
-            ✕
-          </button>
+        {/* 스크롤해도 맨 위에 붙어 있는 머리 */}
+        <div className="sheet-top" ref={headRef} data-state={head}>
+          <div className="sheet-grip" aria-hidden />
+          <div className="sheet-head">
+            <div className="sheet-head-text">
+              <span className="sheet-crumb" aria-hidden={head === "titled" || undefined}>
+                <b className={`floor f-${ch.floor}`}>{ch.floor}</b>
+                <span>
+                  {ch.labelKo} · {ch.ko}
+                </span>
+              </span>
+              <span className="sheet-mini" aria-hidden={head !== "titled" || undefined}>
+                <em>{pad(w.no)}</em>
+                <b>{w.titleKo}</b>
+                <small>{w.artistKo}</small>
+                {speech.speaking && <i className="sheet-mini-live" aria-label="재생 중" />}
+              </span>
+            </div>
+            <button className="sheet-close" onClick={onClose} aria-label="닫기">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
+                <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
         </div>
 
         <ArtImage w={w} />
@@ -179,7 +202,7 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
           {pad(w.no)}
           {w.highlight && <span className="sheet-hl">★ 주요작</span>}
         </div>
-        <h2 className="sheet-title">{w.titleKo}</h2>
+        <h2 className="sheet-title" ref={titleRef}>{w.titleKo}</h2>
         <p className="sheet-title-en">{w.title}</p>
         <p className="sheet-title-ja" lang="ja">
           {w.titleJa}
