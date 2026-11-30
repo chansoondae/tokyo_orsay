@@ -9,7 +9,17 @@ const pad = (n: number) => String(n).padStart(2, "0");
 
 const RATES = [0.8, 1, 1.2, 1.4];
 type FontSize = "m" | "l" | "xl";
-const KEY = { rate: "docent-rate", auto: "docent-auto", font: "docent-font" };
+type Theme = "system" | "light" | "dark";
+/* 화면 모드 키(docent-theme)는 app/layout.tsx의 그리기 전 스크립트도 읽음 */
+const KEY = { rate: "docent-rate", auto: "docent-auto", font: "docent-font", theme: "docent-theme" };
+
+/** 저장된 화면 모드를 <html data-theme>에 적용 (layout.tsx 스크립트가 만든 함수, 없으면 직접) */
+function applyTheme(t: Theme) {
+  const w = window as Window & { __applyTheme?: () => void };
+  if (w.__applyTheme) return w.__applyTheme();
+  const dark = t === "dark" || (t === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
 
 function load<T>(key: string, ok: (v: string) => T | undefined, fallback: T): T {
   try {
@@ -60,11 +70,13 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
   const [rate, setRate] = useState(1);
   const [autoNext, setAutoNext] = useState(false);
   const [font, setFont] = useState<FontSize>("m");
+  const [theme, setTheme] = useState<Theme>("system");
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
     setRate(load(KEY.rate, (v) => (RATES.includes(Number(v)) ? Number(v) : undefined), 1));
     setAutoNext(load(KEY.auto, (v) => v === "1", false) === true);
     setFont(load(KEY.font, (v) => (v === "l" || v === "xl" ? (v as FontSize) : undefined), "m" as FontSize));
+    setTheme(load(KEY.theme, (v) => (v === "light" || v === "dark" ? (v as Theme) : undefined), "system" as Theme));
   }, []);
 
   /* ── 음성 도슨트 ── */
@@ -148,7 +160,7 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
     };
   }, [onClose, onPrev, onNext, settingsOpen]);
 
-  const custom = rate !== 1 || autoNext || font !== "m";
+  const custom = rate !== 1 || autoNext || font !== "m" || theme !== "system";
 
   return (
     <div className="sheet-wrap" role="dialog" aria-modal="true" aria-label={`${w.no}번 ${w.titleKo}`}>
@@ -320,6 +332,7 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
           rate={rate}
           autoNext={autoNext}
           font={font}
+          theme={theme}
           supported={speech.supported !== false}
           offline={offline}
           onRate={changeRate}
@@ -331,6 +344,11 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
             setFont(v);
             save(KEY.font, v);
           }}
+          onTheme={(v) => {
+            setTheme(v);
+            save(KEY.theme, v);
+            applyTheme(v);
+          }}
           onClose={() => setSettingsOpen(false)}
         />
       )}
@@ -338,26 +356,30 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
   );
 }
 
-/** 설정 바텀시트: 듣기(속도 · 이어 듣기) · 화면(글자 크기). 손잡이·제목을 아래로 끌면 닫힘 */
+/** 설정 바텀시트: 듣기(속도 · 이어 듣기) · 화면(화면 모드 · 글자 크기). 손잡이·제목을 아래로 끌면 닫힘 */
 function Settings({
   rate,
   autoNext,
   font,
+  theme,
   supported,
   offline,
   onRate,
   onAuto,
   onFont,
+  onTheme,
   onClose,
 }: {
   rate: number;
   autoNext: boolean;
   font: FontSize;
+  theme: Theme;
   supported: boolean;
   offline: Offline;
   onRate: (r: number) => void;
   onAuto: (v: boolean) => void;
   onFont: (v: FontSize) => void;
+  onTheme: (v: Theme) => void;
   onClose: () => void;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -432,6 +454,25 @@ function Settings({
           </label>
 
           <p className="bs-sec">화면</p>
+          <div className="bs-row">
+            <div className="bs-label">
+              <b>화면 모드</b>
+              <span>어두운 전시장에서는 ‘어둡게’가 눈이 편해요.</span>
+            </div>
+            <div className="seg" role="radiogroup" aria-label="화면 모드">
+              {(
+                [
+                  ["system", "기기 설정"],
+                  ["light", "밝게"],
+                  ["dark", "어둡게"],
+                ] as [Theme, string][]
+              ).map(([v, label]) => (
+                <button key={v} role="radio" aria-checked={theme === v} onClick={() => onTheme(v)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="bs-row">
             <div className="bs-label">
               <b>글자 크기</b>

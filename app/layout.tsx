@@ -30,8 +30,13 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
       <body>
+        {/* 화면 모드를 그리기 전에 적용 (어두운 모드에서 흰 화면이 번쩍이지 않도록). 값은 작품 시트의 설정에서 저장.
+            ‘기기 설정’이면 기기의 밝게/어둡게가 바뀔 때 따라감 */}
+        <Script id="theme" strategy="beforeInteractive">
+          {`(function(){try{var d=document.documentElement,m=matchMedia('(prefers-color-scheme: dark)'),a=function(){var t=localStorage.getItem('docent-theme')||'system';d.dataset.theme=(t==='dark'||(t==='system'&&m.matches))?'dark':'light';};a();window.__applyTheme=a;if(m.addEventListener)m.addEventListener('change',a);}catch(e){}})();`}
+        </Script>
         {children}
         {/* 오프라인 캐시(public/sw.js) — 개발 중(localhost)에는 꺼 둠. 시험하려면 주소에 ?sw=1 */}
         <Script id="sw" strategy="afterInteractive">
