@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { holdPlayback, releasePlayback } from "./audioSession";
 
 export type Seg = { key: string; text: string };
 
@@ -88,6 +89,7 @@ export function useSpeech(onDone?: () => void) {
     synth.addEventListener?.("voiceschanged", load);
     return () => {
       run.current++;
+      releasePlayback();
       synth.removeEventListener?.("voiceschanged", load);
       try {
         synth.cancel();
@@ -98,6 +100,7 @@ export function useSpeech(onDone?: () => void) {
   const stop = useCallback(() => {
     run.current++;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    releasePlayback(1500); // 작품을 넘기며 곧바로 다시 재생할 수 있어 잠깐 유지
     setSpeaking(false);
     setActive(null);
   }, []);
@@ -106,6 +109,7 @@ export function useSpeech(onDone?: () => void) {
     if (!("speechSynthesis" in window) || segs.length === 0) return;
     const synth = window.speechSynthesis;
     const id = ++run.current;
+    holdPlayback(); // 무음 스위치를 켜도 들리도록
     synth.cancel();
     segsRef.current = segs;
     const voice = pickKoreanVoice();
@@ -115,6 +119,7 @@ export function useSpeech(onDone?: () => void) {
     const say = (i: number) => {
       if (id !== run.current) return;
       if (i >= segs.length) {
+        releasePlayback(3000); // 이어 듣기로 다음 작품이 곧 재생되면 유지
         setSpeaking(false);
         setActive(null);
         doneRef.current?.();
