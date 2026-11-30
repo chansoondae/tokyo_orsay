@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chapterOf, type Work } from "./data";
 import { browserName, type BrowserEnv } from "./OpenInBrowser";
-import { forSpeech, sentences, useSpeech, type Seg } from "./useSpeech";
+import { forSpeech, sentences, useSpeech, type Seg, type VoiceInfo } from "./useSpeech";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -334,6 +334,7 @@ export default function WorkSheet({ work: w, onClose, onPrev, onNext, prevNo, ne
           font={font}
           theme={theme}
           supported={speech.supported !== false}
+          voice={speech.voice}
           offline={offline}
           onRate={changeRate}
           onAuto={(v) => {
@@ -363,6 +364,7 @@ function Settings({
   font,
   theme,
   supported,
+  voice,
   offline,
   onRate,
   onAuto,
@@ -375,6 +377,7 @@ function Settings({
   font: FontSize;
   theme: Theme;
   supported: boolean;
+  voice: VoiceInfo;
   offline: Offline;
   onRate: (r: number) => void;
   onAuto: (v: boolean) => void;
@@ -444,6 +447,22 @@ function Settings({
               ))}
             </div>
           </div>
+          {supported && voice && (
+            <div className="bs-row">
+              <div className="bs-label">
+                <b>음성</b>
+                <span>
+                  {voice.name ? `${voice.name}${voice.hq ? " · 고품질" : ""}` : "기기 기본 음성"}
+                </span>
+              </div>
+              {voice.apple && !voice.hq && (
+                <p className="bs-warn">
+                  더 자연스러운 목소리로 들으려면 아이폰 <b>설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어 → 유나</b>에서
+                  ‘고품질’(또는 ‘향상됨’)을 내려받은 뒤 이 페이지를 새로 고쳐 주세요. 받으면 자동으로 그 음성으로 읽어요.
+                </p>
+              )}
+            </div>
+          )}
           <label className="bs-row bs-switch">
             <div className="bs-label">
               <b>이어 듣기</b>
