@@ -28,13 +28,13 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
   const [mapOpen, setMapOpen] = useState(false);
   const [currentCh, setCurrentCh] = useState<string | null>(null);
 
-  /** 음성 도슨트가 안 되는 브라우저: 처음 열 때 한 번(탭을 닫기 전까지) 기본 브라우저로 열지 묻는 가운데 창.
+  /** 음성 도슨트가 안 되는 브라우저: (안드로이드에서) 처음 열 때 한 번(탭을 닫기 전까지) 기본 브라우저로 열지 묻는 가운데 창.
    *  ?inapp=1 이면 데스크톱에서도 미리 보기 */
   const [browserEnv, setBrowserEnv] = useState<BrowserEnv | null>(null);
   const [browserAsk, setBrowserAsk] = useState(false);
   useEffect(() => {
     const force = new URLSearchParams(location.search).has("inapp");
-    const env = detectBrowser() ?? (force ? { os: "ios" as const, app: "카카오톡", canSpeak: true, canOffline: false } : null);
+    const env = detectBrowser() ?? (force ? { os: "android" as const, app: "카카오톡", canSpeak: true, canOffline: false } : null);
     if (!env) return;
     setBrowserEnv(env);
     let asked = false;
@@ -42,6 +42,9 @@ export default function Catalogue({ images, imageBytes }: { images: Record<numbe
       asked = !!sessionStorage.getItem("orsay-browser-ask");
     } catch {}
     if (asked && !force) return;
+    // 처음 열 때 저절로 띄우는 건 안드로이드만. 아이폰은 카톡·네이버 안 브라우저가 무음 모드에서도 소리가 나서 그대로 두는 게 나음
+    // (아이폰도 ▶·오프라인 저장이 안 될 때 버튼을 누르면 띄움)
+    if (env.os !== "android" && !force) return;
     const id = setTimeout(() => setBrowserAsk(true), 300);
     return () => clearTimeout(id);
   }, []);
